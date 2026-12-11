@@ -28,14 +28,13 @@ final class Reminder {
     }
 
     func tick(interval: Int, corner: Bool, sound: Bool) {
-        guard AXIsProcessTrusted()
-        else { clear(); return }
         let live = watcher.current()
         if let live, pending == nil || expired || pending?.roomPath != live.roomPath || !CFEqual(pending!.button, live.button) {
             clear()
             pending = live
             render()
         } else if live == nil, pending != nil, !expired {
+            if pending?.audioClient != nil { clear(); return }
             expired = true
             render()
         }
@@ -67,7 +66,7 @@ final class Reminder {
         let view = VStack(alignment: .leading, spacing: 14) {
             Label(prompt?.title ?? "Reminder preview", systemImage: "waveform.circle").font(.headline)
             Text(preview ? "This is your call reminder" : expired ? "Check this call in Granola?" : "Start transcribing this call?").font(.title2.bold())
-            Text(preview ? "During a meeting, this panel asks whether you want to take notes." : prompt?.fromMeet == true ? "Open Granola to review this call and start notes there." : expired ? "The original prompt closed. Open Granola to check whether notes are running." :
+            Text(preview ? "During a meeting, this panel asks whether you want to take notes." : prompt?.opensGranola == true ? "Open Granola to review this call and start notes there." : expired ? "The original prompt closed. Open Granola to check whether notes are running." :
                     "Choose Take notes to start Granola for this call.").foregroundColor(.secondary)
             HStack {
                 if preview {
@@ -80,9 +79,9 @@ final class Reminder {
                         self.clear()
                     }
                     Spacer()
-                    Button(expired || prompt.fromMeet ? "Open Granola" : "Take notes") {
+                    Button(expired || prompt.opensGranola ? "Open Granola" : "Take notes") {
                         guard id == self.generation else { return }
-                        if self.expired || prompt.fromMeet {
+                        if self.expired || prompt.opensGranola {
                             guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.granola.app") else {
                                 NSSound.beep()
                                 return

@@ -130,10 +130,10 @@ private struct MainView: View {
                     get: { model.watching },
                     set: { if $0 != model.watching { model.toggle() } }
                 ))
-                Text("Reminders appear for Granola call prompts and open Google Meet rooms. You choose when to start notes.")
+                Text("Watch for Slack and Teams microphone activity on macOS 14.2+, Granola prompts, and Meet or Teams meeting links. You choose when to start notes.")
                     .font(.callout).foregroundStyle(.secondary)
                 if model.watching && !model.accessibilityGranted {
-                    Label("This copy needs Accessibility access to detect calls.", systemImage: "exclamationmark.triangle")
+                    Label("Allow Accessibility for browser links and Granola prompts.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                     Button("Open Accessibility settings…") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {

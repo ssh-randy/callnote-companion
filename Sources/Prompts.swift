@@ -18,7 +18,8 @@ struct CallPrompt {
     let window: AXUIElement
     let button: AXUIElement
     let title: String
-    var fromMeet = false
+    var opensGranola = false
+    var audioClient: String?
     var roomPath: String?
 }
 
@@ -27,8 +28,18 @@ func isMeetRoom(_ url: URL?) -> Bool {
     return url.path.range(of: #"^/[a-z]{3}-[a-z]{4}-[a-z]{3}/?$"#, options: .regularExpression) != nil
 }
 
+func roomTitle(_ url: URL?) -> String? {
+    if isMeetRoom(url) { return "Google Meet room opened" }
+    guard let url, url.scheme == "https", let host = url.host?.lowercased(),
+          ["teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft"].contains(host) else { return nil }
+    let parts = url.path.split(separator: "/")
+    if parts.count >= 3, parts[0] == "l", parts[1] == "meetup-join" { return "Teams meeting link opened" }
+    if parts.count == 2, parts[0] == "meet", parts[1].allSatisfy({ $0.isNumber }) { return "Teams meeting link opened" }
+    return nil
+}
+
 // A room URL is enough: the user may still be on the pre-join screen.
-private func openedMeet() -> CallPrompt? {
+private func openedRoom() -> CallPrompt? {
     let browsers = ["com.google.Chrome", "com.apple.Safari", "org.mozilla.firefox",
                     "com.microsoft.edgemac", "com.brave.Browser", "company.thebrowser.Browser"]
     guard let app = NSWorkspace.shared.frontmostApplication,
@@ -48,8 +59,8 @@ private func openedMeet() -> CallPrompt? {
         if attribute(node, kAXRoleAttribute) as? String == "AXWebArea" {
             let raw = attribute(node, kAXURLAttribute)
             let url = raw as? URL ?? (raw as? String).flatMap(URL.init(string:))
-            if isMeetRoom(url) {
-                return CallPrompt(window: window, button: node, title: "Google Meet room opened", fromMeet: true,
+            if let title = roomTitle(url) {
+                return CallPrompt(window: window, button: node, title: title, opensGranola: true,
                                   roomPath: url?.path)
             }
             continue
@@ -64,12 +75,21 @@ final class PromptWatcher {
 
     private var skippedMeet: CallPrompt?
 
+    private var dismissedAudio = Set<String>()
+    private var activeAudio = Set<String>()
+    private let identity = AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier)
+
     func current() -> CallPrompt? {
-        guard AXIsProcessTrusted() else { return nil }
-        let meet = openedMeet()
+        activeAudio = AudioActivity.activeClients()
+        dismissedAudio.formIntersection(activeAudio)
+        let audio = activeAudio.subtracting(dismissedAudio).sorted().first.map {
+            CallPrompt(window: identity, button: identity, title: $0, opensGranola: true, audioClient: $0, roomPath: $0)
+        }
+        guard AXIsProcessTrusted() else { return audio }
+        let meet = openedRoom()
         let alreadyHandled = meet.map { candidate in skippedMeet.map { $0.roomPath == candidate.roomPath && CFEqual($0.button, candidate.button) } ?? false } ?? false
         guard let app = NSRunningApplication.runningApplications(
-            withBundleIdentifier: "com.granola.app").first else { skipped.removeAll(); return alreadyHandled ? nil : meet }
+            withBundleIdentifier: "com.granola.app").first else { skipped.removeAll(); return alreadyHandled ? nil : (meet ?? audio) }
         let root = AXUIElementCreateApplication(app.processIdentifier)
         let windows = attribute(root, kAXWindowsAttribute) as? [AXUIElement] ?? []
         skipped.removeAll { old in !windows.contains { CFEqual(old, $0) } }
@@ -96,19 +116,21 @@ final class PromptWatcher {
                                   title: labels.contains("huddle detected") ? "Slack huddle detected" : "Meeting detected")
             }
         }
-        return alreadyHandled ? nil : meet
+        return alreadyHandled ? nil : (meet ?? audio)
     }
 
     func skip(_ prompt: CallPrompt) {
-        if prompt.fromMeet { skippedMeet = prompt }
+        if let client = prompt.audioClient { dismissedAudio.insert(client); return }
+        if activeAudio.count == 1 { dismissedAudio.formUnion(activeAudio) }
+        if prompt.opensGranola { skippedMeet = prompt }
         else {
             skipped.append(prompt.window)
-            if let meet = openedMeet() { skippedMeet = meet }
+            if let meet = openedRoom() { skippedMeet = meet }
         }
     }
 
     func approve(_ expected: CallPrompt) -> Bool {
-        guard !expected.fromMeet, let live = current(), !live.fromMeet, CFEqual(live.window, expected.window),
+        guard !expected.opensGranola, let live = current(), !live.opensGranola, CFEqual(live.window, expected.window),
               CFEqual(live.button, expected.button), live.title == expected.title,
               AXUIElementPerformAction(live.button, kAXPressAction as CFString) == .success else { return false }
         skip(live)
