@@ -1,6 +1,6 @@
 # Callnote Companion
 
-A small macOS menu-bar app for Granola. Let Granola take notes when it detects a call, then keep a readable copy of the summary, personal notes and timestamped transcript in Finder. Choose a Google Drive for desktop folder to sync those files to Drive.
+A small macOS menu-bar app for Granola. Get a visible reminder to approve transcription when Granola detects a call, then keep a readable copy of the summary, personal notes and timestamped transcript in Finder. Choose a Google Drive for desktop folder to sync those files to Drive.
 
 ## Run it
 
@@ -15,13 +15,13 @@ open "build/Callnote Companion.app"
 
 For daily use, drag the built app into Applications, open that copy and add it under System Settings → General → Login Items. Look for the circular waveform in the menu bar.
 
-## Automatic transcription
+## Call reminders
 
-If Granola offers **Auto-start Granola next time**, try its countdown first. The onboarding in Granola 7.925.0 lists Zoom, Google Meet and Microsoft Teams. Availability depends on your installation and account.
+Turn on **Auto-detected meetings** in Granola and leave Granola’s own auto-start disabled if you want every recording to require approval. Choose **Enable call reminders** in the companion and grant it Accessibility access. If you used an older version, quit that copy before opening this build. Your existing enabled setting now turns on reminders.
 
-For Slack huddles or other calls where you still see the prompt, turn on **Auto-detected meetings** in Granola, keep Granola running, then choose **Enable auto-start for detected calls** in the companion and grant the companion Accessibility access. Tell participants that you are transcribing. Choose **Pause auto-start** before calls you want to exclude. To stop a transcription already in progress, use Granola's stop control.
+When Granola displays an English **Huddle detected** or **Meeting detected** prompt, the companion shows a floating panel on the display under your pointer. Choose **Take notes** to approve transcription, or **Skip this call** to silence that prompt. The companion checks that the same Granola button is still available when you approve. If the original prompt closes, the reminder offers **Open Granola** so you can check or start notes there. This also applies if you handled the prompt directly in Granola. Pause call reminders from the menu bar to clear a pending reminder.
 
-The companion looks for an English **Huddle detected** or **Meeting detected** pop-up with a **Take notes** button. It presses that button once. Granola supplies call detection and handles audio, transcription and stopping. Calendar reminders, renamed calendar-linked prompts, native auto-start countdowns and calls without a recognized prompt are skipped. UI changes or permissions can prevent matching. The matcher is experimental and still needs live validation on all four platforms. [Granola notification behavior](https://docs.granola.ai/help-center/taking-notes/notifications)
+In **Reminder settings**, choose center or top right, turn sound on or off, and show the panel once or repeat every 5, 15, 30 or 60 seconds. Defaults are center, sound on and every 15 seconds. Show once keeps the panel available until you act. Granola handles audio capture and stopping. Detection depends on Granola displaying a recognized pop-up. Calendar-linked prompts with a meeting title and native auto-start countdowns are skipped. Live validation across Slack, Zoom, Teams and Meet is pending. [Granola notification behavior](https://docs.granola.ai/help-center/taking-notes/notifications)
 
 ## Folder archive
 
@@ -36,7 +36,7 @@ Every five minutes while running, the companion checks for summarized notes crea
 The app uses SwiftUI, Accessibility, Keychain and the documented Granola REST API. There are no third-party runtime dependencies. Run the offline smoke test after building:
 
 ```sh
-swiftc -module-cache-path build/module-cache Sources/Prompts.swift Sources/Archive.swift tests/Smoke.swift -o build/smoke
+swiftc -module-cache-path build/module-cache Sources/Prompts.swift Sources/Reminder.swift Sources/Archive.swift tests/Smoke.swift -o build/smoke
 build/smoke
 ```
 

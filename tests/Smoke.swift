@@ -38,6 +38,12 @@ final class Fixture: URLProtocol {
         precondition(acceptsPrompt(prompt))
         precondition(!acceptsPrompt(prompt.subtracting(["huddle detected"])))
         precondition(!acceptsPrompt(prompt.union(["auto-starting..."])))
+        let now = Date()
+        var schedule = ReminderSchedule()
+        precondition(schedule.due(at: now, interval: 15))
+        precondition(!schedule.due(at: now.addingTimeInterval(14), interval: 15))
+        precondition(schedule.due(at: now.addingTimeInterval(15), interval: 15))
+        precondition(!schedule.due(at: now.addingTimeInterval(999), interval: 0))
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [Fixture.self]
         let archive = Archive(key: "fixture", session: URLSession(configuration: config))

@@ -26,14 +26,19 @@ private enum Vault {
 @MainActor
 final class Model: ObservableObject {
     let defaults = UserDefaults.standard
-    let watcher = PromptWatcher()
+    let reminder = Reminder()
+    @AppStorage("remindSeconds") var interval = 15
+    @AppStorage("remindCorner") var corner = false
+    @AppStorage("remindSound") var sound = true
     @Published var status = "Choose an archive folder to start"
     @Published var busy = false
     @Published var watching: Bool
     init() {
         watching = UserDefaults.standard.bool(forKey: "watch")
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in if self?.watching == true { self?.watcher.tick() } }
+            Task { @MainActor [weak self] in if let self, self.watching {
+                    self.reminder.tick(interval: self.interval, corner: self.corner, sound: self.sound)
+                } }
         }
         Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in self?.sync() }
@@ -42,6 +47,7 @@ final class Model: ObservableObject {
     }
     func toggle() {
         watching.toggle()
+        if !watching { reminder.clear() }
         defaults.set(watching, forKey: "watch")
         if watching {
             _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
@@ -96,8 +102,19 @@ struct Companion: App {
     @StateObject var model = Model()
     var body: some Scene {
         MenuBarExtra("Callnote Companion", systemImage: model.watching ? "waveform.circle.fill" : "waveform.circle") {
-            Button(model.watching ? "Pause auto-start" : "Enable auto-start for detected calls") { model.toggle() }
-            if model.watching && !AXIsProcessTrusted() { Text("Auto-start needs Accessibility permission") }
+            Button(model.watching ? "Pause call reminders" : "Enable call reminders") { model.toggle() }
+            if model.watching && !AXIsProcessTrusted() { Text("Call detection needs Accessibility permission") }
+            Menu("Reminder settings") {
+                Picker("Repeat", selection: $model.interval) {
+                    Text("Show once").tag(0)
+                    ForEach([5, 15, 30, 60], id: \.self) { Text("Every \($0) seconds").tag($0) }
+                }
+                Picker("Position", selection: $model.corner) {
+                    Text("Center of screen").tag(false)
+                    Text("Top right").tag(true)
+                }
+                Toggle("Play a sound", isOn: $model.sound)
+            }
             Divider()
             Text(model.status)
             Button("Choose archive folder…") { model.chooseFolder() }.disabled(model.busy)

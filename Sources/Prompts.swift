@@ -14,16 +14,22 @@ func acceptsPrompt(_ labels: Set<String>) -> Bool {
         && !labels.contains(where: { $0.contains("auto-starting") || $0 == "not now" })
 }
 
-final class PromptWatcher {
-    private var pressed: [AXUIElement] = []
+struct CallPrompt {
+    let window: AXUIElement
+    let button: AXUIElement
+    let title: String
+}
 
-    func tick() {
+final class PromptWatcher {
+    private var skipped: [AXUIElement] = []
+
+    func current() -> CallPrompt? {
         guard AXIsProcessTrusted(), let app = NSRunningApplication.runningApplications(
-            withBundleIdentifier: "com.granola.app").first else { return }
+            withBundleIdentifier: "com.granola.app").first else { skipped.removeAll(); return nil }
         let root = AXUIElementCreateApplication(app.processIdentifier)
         let windows = attribute(root, kAXWindowsAttribute) as? [AXUIElement] ?? []
-        pressed.removeAll { old in !windows.contains { CFEqual(old, $0) } }
-        for window in windows where !pressed.contains(where: { CFEqual($0, window) }) {
+        skipped.removeAll { old in !windows.contains { CFEqual(old, $0) } }
+        for window in windows where !skipped.contains(where: { CFEqual($0, window) }) {
             guard let size = attribute(window, kAXSizeAttribute), CFGetTypeID(size) == AXValueGetTypeID() else { continue }
             var dimensions = CGSize.zero
             guard AXValueGetValue(size as! AXValue, .cgSize, &dimensions),
@@ -40,10 +46,23 @@ final class PromptWatcher {
                    names.contains("take notes") { buttons.append(node) }
                 stack += attribute(node, kAXChildrenAttribute) as? [AXUIElement] ?? []
             }
-            if acceptsPrompt(labels), buttons.count == 1,
-               AXUIElementPerformAction(buttons[0], kAXPressAction as CFString) == .success {
-                pressed.append(window)
+            if acceptsPrompt(labels), buttons.count == 1 {
+                return CallPrompt(window: window, button: buttons[0],
+                                  title: labels.contains("huddle detected") ? "Slack huddle detected" : "Meeting detected")
             }
         }
+        return nil
+    }
+
+    func skip(_ prompt: CallPrompt) {
+        skipped.append(prompt.window)
+    }
+
+    func approve(_ expected: CallPrompt) -> Bool {
+        guard let live = current(), CFEqual(live.window, expected.window),
+              CFEqual(live.button, expected.button), live.title == expected.title,
+              AXUIElementPerformAction(live.button, kAXPressAction as CFString) == .success else { return false }
+        skip(live)
+        return true
     }
 }
