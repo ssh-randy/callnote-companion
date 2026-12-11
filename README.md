@@ -1,6 +1,6 @@
 # Callnote Companion
 
-A small macOS menu-bar app for Granola. Get a visible reminder to approve transcription when Granola detects a call, then keep a readable copy of the summary, personal notes and timestamped transcript in Finder. Choose a Google Drive for desktop folder to sync those files to Drive.
+A small macOS app for Granola. Get a visible reminder to approve transcription when Granola detects a call, then keep a readable copy of the summary, personal notes and timestamped transcript in Finder. Choose a Google Drive for desktop folder to sync those files to Drive.
 
 ## Run it
 
@@ -13,7 +13,7 @@ cd callnote-companion
 open "build/Callnote Companion.app"
 ```
 
-For daily use, drag the built app into Applications, open that copy and add it under System Settings → General → Login Items. Look for the circular waveform in the menu bar.
+For daily use, drag the built app into Applications, open that copy and add it under System Settings → General → Login Items. Launching opens the main window with call reminders and archive settings. Closing the window keeps the app running. Click its Dock icon or choose **Open Callnote Companion…** from the waveform menu to reopen it.
 
 ## Call reminders
 
@@ -21,7 +21,7 @@ Turn on **Auto-detected meetings** in Granola and leave Granola’s own auto-sta
 
 When Granola displays an English **Huddle detected** or **Meeting detected** prompt, the companion shows a floating panel on the display under your pointer. Choose **Take notes** to approve transcription, or **Skip this call** to silence that prompt. The companion checks that the same Granola button is still available when you approve. If the original prompt closes, the reminder offers **Open Granola** so you can check or start notes there. This also applies if you handled the prompt directly in Granola. Pause call reminders from the menu bar to clear a pending reminder.
 
-In **Reminder settings**, choose center or top right, turn sound on or off, and show the panel once or repeat every 5, 15, 30 or 60 seconds. Defaults are center, sound on and every 15 seconds. Show once keeps the panel available until you act. Granola handles audio capture and stopping. Detection depends on Granola displaying a recognized pop-up. Calendar-linked prompts with a meeting title and native auto-start countdowns are skipped. Live validation across Slack, Zoom, Teams and Meet is pending. [Granola notification behavior](https://docs.granola.ai/help-center/taking-notes/notifications)
+In **Reminder settings**, choose center or top right, turn sound on or off, and show the panel once or repeat every 5, 15, 30 or 60 seconds. Defaults are center, sound on and every 15 seconds. Show once keeps the panel available until you act. Granola handles audio capture and stopping. For Google Meet, the companion also checks the foreground browser window for a meet.google.com room and its English Leave call button. Keep the joined Meet tab selected until the reminder appears. With no Granola prompt to approve, **Open Granola** lets you start the note manually. Browser support depends on the accessible window title, room URL and button labels. Calendar-linked prompts with a meeting title and native auto-start countdowns are skipped. Live validation across Slack, Zoom, Teams and Meet is pending. [Granola notification behavior](https://docs.granola.ai/help-center/taking-notes/notifications)
 
 ## Folder archive
 

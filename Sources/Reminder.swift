@@ -28,8 +28,7 @@ final class Reminder {
     }
 
     func tick(interval: Int, corner: Bool, sound: Bool) {
-        guard AXIsProcessTrusted(),
-              !NSRunningApplication.runningApplications(withBundleIdentifier: "com.granola.app").isEmpty
+        guard AXIsProcessTrusted()
         else { clear(); return }
         let live = watcher.current()
         if let live, pending == nil || expired || !CFEqual(pending!.button, live.button) {
@@ -57,7 +56,7 @@ final class Reminder {
         let view = VStack(alignment: .leading, spacing: 14) {
             Label(prompt.title, systemImage: "waveform.circle").font(.headline)
             Text(expired ? "Check this call in Granola?" : "Start transcribing this call?").font(.title2.bold())
-            Text(expired ? "The original prompt closed. Open Granola to check whether notes are running." :
+            Text(prompt.fromMeet ? "Open Granola to review this call and start notes there." : expired ? "The original prompt closed. Open Granola to check whether notes are running." :
                     "Choose Take notes to start Granola for this call.").foregroundColor(.secondary)
             HStack {
                 Button("Skip this call") {
@@ -66,11 +65,15 @@ final class Reminder {
                     self.clear()
                 }
                 Spacer()
-                Button(expired ? "Open Granola" : "Take notes") {
+                Button(expired || prompt.fromMeet ? "Open Granola" : "Take notes") {
                     guard id == self.generation else { return }
-                    if self.expired {
-                        NSRunningApplication.runningApplications(withBundleIdentifier: "com.granola.app")
-                            .first?.activate(options: [.activateAllWindows])
+                    if self.expired || prompt.fromMeet {
+                        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.granola.app") else {
+                            NSSound.beep()
+                            return
+                        }
+                        NSWorkspace.shared.openApplication(at: url, configuration: .init())
+                        self.watcher.skip(prompt)
                         self.clear()
                     } else if self.watcher.approve(prompt) {
                         self.clear()

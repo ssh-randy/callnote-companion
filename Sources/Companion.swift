@@ -33,10 +33,13 @@ final class Model: ObservableObject {
     @Published var status = "Choose an archive folder to start"
     @Published var busy = false
     @Published var watching: Bool
+    @Published var accessibilityGranted = AXIsProcessTrusted()
     init() {
         watching = UserDefaults.standard.bool(forKey: "watch")
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in if let self, self.watching {
+                    let trusted = AXIsProcessTrusted()
+                    if self.accessibilityGranted != trusted { self.accessibilityGranted = trusted }
                     self.reminder.tick(interval: self.interval, corner: self.corner, sound: self.sound)
                 } }
         }
@@ -97,23 +100,97 @@ final class Model: ObservableObject {
     }
 }
 
+private struct ReminderControls: View {
+    @ObservedObject var model: Model
+    var body: some View {
+        Picker("Repeat", selection: $model.interval) {
+            Text("Show once").tag(0)
+            ForEach([5, 15, 30, 60], id: \.self) { Text("Every \($0) seconds").tag($0) }
+        }
+        Picker("Position", selection: $model.corner) {
+            Text("Center of screen").tag(false)
+            Text("Top right").tag(true)
+        }
+        Toggle("Play a sound", isOn: $model.sound)
+    }
+}
+
+private struct MainView: View {
+    @ObservedObject var model: Model
+    @AppStorage("folder") private var folder = ""
+    var body: some View {
+        Form {
+            Section("Call reminders") {
+                Toggle("Enable call reminders", isOn: Binding(
+                    get: { model.watching },
+                    set: { if $0 != model.watching { model.toggle() } }
+                ))
+                Text("Reminders appear for Granola call prompts and joined Google Meet tabs. You choose when to start notes.")
+                    .font(.callout).foregroundStyle(.secondary)
+                if model.watching && !model.accessibilityGranted {
+                    Button("Open Accessibility settings…") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                }
+                ReminderControls(model: model)
+            }
+            Section("Meeting archive") {
+                LabeledContent("Folder") {
+                    Text(folder.isEmpty ? "Choose a destination" : folder)
+                        .lineLimit(1).truncationMode(.middle).help(folder)
+                    Button("Choose…") { model.chooseFolder() }
+                }
+                HStack {
+                    Button("Set Granola API key…") { model.setKey() }
+                    Spacer()
+                    Button("Sync now") { model.sync() }.disabled(folder.isEmpty)
+                }
+                Text(model.status).font(.callout).foregroundStyle(.secondary)
+            }.disabled(model.busy)
+        }.formStyle(.grouped).frame(width: 480, height: 490)
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = Model()
+    private var window: NSWindow?
+    func applicationDidFinishLaunching(_ notification: Notification) { showWindow() }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showWindow()
+        return false
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+    func showWindow() {
+        if window == nil {
+            let controller = NSHostingController(rootView: MainView(model: model))
+            let main = NSWindow(contentViewController: controller)
+            main.styleMask = [.titled, .closable, .miniaturizable]
+            main.title = "Callnote Companion"
+            main.isReleasedWhenClosed = false
+            main.center()
+            window = main
+        }
+        window?.deminiaturize(nil)
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
 @main
 struct Companion: App {
-    @StateObject var model = Model()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    var model: Model { delegate.model }
     var body: some Scene {
         MenuBarExtra("Callnote Companion", systemImage: model.watching ? "waveform.circle.fill" : "waveform.circle") {
+            Button("Open Callnote Companion…") { delegate.showWindow() }
+            Divider()
             Button(model.watching ? "Pause call reminders" : "Enable call reminders") { model.toggle() }
-            if model.watching && !AXIsProcessTrusted() { Text("Call detection needs Accessibility permission") }
+            if model.watching && !model.accessibilityGranted { Text("Call detection needs Accessibility permission") }
             Menu("Reminder settings") {
-                Picker("Repeat", selection: $model.interval) {
-                    Text("Show once").tag(0)
-                    ForEach([5, 15, 30, 60], id: \.self) { Text("Every \($0) seconds").tag($0) }
-                }
-                Picker("Position", selection: $model.corner) {
-                    Text("Center of screen").tag(false)
-                    Text("Top right").tag(true)
-                }
-                Toggle("Play a sound", isOn: $model.sound)
+                ReminderControls(model: model)
             }
             Divider()
             Text(model.status)
