@@ -19,6 +19,7 @@ struct CallPrompt {
     let button: AXUIElement
     let title: String
     var fromMeet = false
+    var roomPath: String?
 }
 
 func isMeetRoom(_ url: URL?) -> Bool {
@@ -26,14 +27,8 @@ func isMeetRoom(_ url: URL?) -> Bool {
     return url.path.range(of: #"^/[a-z]{3}-[a-z]{4}-[a-z]{3}/?$"#, options: .regularExpression) != nil
 }
 
-func isLeaveControl(_ label: String) -> Bool {
-    let text = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    return text == "leave call" || text == "leave meeting" || text.hasPrefix("leave call (")
-}
-
-// Inspect the selected web document of the active browser. Only descend into page
-// content after checking the document URL; never invoke the meeting's leave button.
-private func joinedMeet() -> CallPrompt? {
+// A room URL is enough: the user may still be on the pre-join screen.
+private func openedMeet() -> CallPrompt? {
     let browsers = ["com.google.Chrome", "com.apple.Safari", "org.mozilla.firefox",
                     "com.microsoft.edgemac", "com.brave.Browser", "company.thebrowser.Browser"]
     guard let app = NSWorkspace.shared.frontmostApplication,
@@ -46,29 +41,20 @@ private func joinedMeet() -> CallPrompt? {
     guard let value = attribute(root, kAXFocusedWindowAttribute),
           CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
     let window = value as! AXUIElement
-    guard let title = attribute(window, kAXTitleAttribute) as? String,
-          title.localizedCaseInsensitiveContains("meet") else { return nil }
-    var stack = [(window, false)]
+    var stack = [window]
     var visited = 0
-    while let (node, insideRoom) = stack.popLast(), visited < 1800 {
+    while let node = stack.popLast(), visited < 1000 {
         visited += 1
-        let role = attribute(node, kAXRoleAttribute) as? String
-        var scanRoom = insideRoom
-        if role == "AXWebArea" {
+        if attribute(node, kAXRoleAttribute) as? String == "AXWebArea" {
             let raw = attribute(node, kAXURLAttribute)
             let url = raw as? URL ?? (raw as? String).flatMap(URL.init(string:))
-            guard isMeetRoom(url) else { continue }
-            scanRoom = true
-        }
-        if scanRoom, role == kAXButtonRole {
-            let labels = [kAXTitleAttribute, kAXDescriptionAttribute].compactMap { attribute(node, $0) as? String }
-            if labels.contains(where: isLeaveControl) {
-                return CallPrompt(window: window, button: node, title: "Google Meet call detected", fromMeet: true)
+            if isMeetRoom(url) {
+                return CallPrompt(window: window, button: node, title: "Google Meet room opened", fromMeet: true,
+                                  roomPath: url?.path)
             }
+            continue
         }
-        for child in attribute(node, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
-            stack.append((child, scanRoom))
-        }
+        stack += attribute(node, kAXChildrenAttribute) as? [AXUIElement] ?? []
     }
     return nil
 }
@@ -76,12 +62,12 @@ private func joinedMeet() -> CallPrompt? {
 final class PromptWatcher {
     private var skipped: [AXUIElement] = []
 
-    private var skippedMeet: AXUIElement?
+    private var skippedMeet: CallPrompt?
 
     func current() -> CallPrompt? {
         guard AXIsProcessTrusted() else { return nil }
-        let meet = joinedMeet()
-        let alreadyHandled = meet.map { candidate in skippedMeet.map { CFEqual($0, candidate.button) } ?? false } ?? false
+        let meet = openedMeet()
+        let alreadyHandled = meet.map { candidate in skippedMeet.map { $0.roomPath == candidate.roomPath && CFEqual($0.button, candidate.button) } ?? false } ?? false
         guard let app = NSRunningApplication.runningApplications(
             withBundleIdentifier: "com.granola.app").first else { skipped.removeAll(); return alreadyHandled ? nil : meet }
         let root = AXUIElementCreateApplication(app.processIdentifier)
@@ -114,10 +100,10 @@ final class PromptWatcher {
     }
 
     func skip(_ prompt: CallPrompt) {
-        if prompt.fromMeet { skippedMeet = prompt.button }
+        if prompt.fromMeet { skippedMeet = prompt }
         else {
             skipped.append(prompt.window)
-            if let meet = joinedMeet() { skippedMeet = meet.button }
+            if let meet = openedMeet() { skippedMeet = meet }
         }
     }
 

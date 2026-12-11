@@ -125,9 +125,11 @@ private struct MainView: View {
                     get: { model.watching },
                     set: { if $0 != model.watching { model.toggle() } }
                 ))
-                Text("Reminders appear for Granola call prompts and joined Google Meet tabs. You choose when to start notes.")
+                Text("Reminders appear for Granola call prompts and open Google Meet rooms. You choose when to start notes.")
                     .font(.callout).foregroundStyle(.secondary)
                 if model.watching && !model.accessibilityGranted {
+                    Label("Reminders are paused until macOS grants Accessibility access.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
                     Button("Open Accessibility settings…") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
                             NSWorkspace.shared.open(url)
@@ -149,7 +151,7 @@ private struct MainView: View {
                 }
                 Text(model.status).font(.callout).foregroundStyle(.secondary)
             }.disabled(model.busy)
-        }.formStyle(.grouped).frame(width: 480, height: 490)
+        }.formStyle(.grouped).frame(width: 480, height: 520)
     }
 }
 

@@ -41,8 +41,6 @@ final class Fixture: URLProtocol {
         precondition(isMeetRoom(URL(string: "https://meet.google.com/abc-defg-hij?authuser=1")))
         precondition(!isMeetRoom(URL(string: "https://meet.google.com/")))
         precondition(!isMeetRoom(URL(string: "https://example.com/abc-defg-hij")))
-        precondition(isLeaveControl("Leave call (⌘W)"))
-        precondition(!isLeaveControl("Join now"))
         let now = Date()
         var schedule = ReminderSchedule()
         precondition(schedule.due(at: now, interval: 15))

@@ -31,7 +31,7 @@ final class Reminder {
         guard AXIsProcessTrusted()
         else { clear(); return }
         let live = watcher.current()
-        if let live, pending == nil || expired || !CFEqual(pending!.button, live.button) {
+        if let live, pending == nil || expired || pending?.roomPath != live.roomPath || !CFEqual(pending!.button, live.button) {
             clear()
             pending = live
             render()
