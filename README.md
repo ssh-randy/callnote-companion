@@ -2,9 +2,13 @@
 
 A small macOS app for Granola. Get a visible reminder to approve transcription when Granola detects a call, then keep a readable copy of the summary, personal notes and timestamped transcript in Finder. Choose a Google Drive for desktop folder to sync those files to Drive.
 
-## Run it
+## Install on macOS 13 or later
 
-Requires macOS 13 or later, Apple's Command Line Tools (`xcode-select --install`) and the Granola desktop app. Build on the Mac that will run it.
+Download **Callnote-Companion.dmg** from the [releases page](https://github.com/ssh-randy/callnote-companion/releases). Open it, drag **Callnote Companion** onto **Applications**, eject the disk image, then open the app from Applications. The disk image supports Apple silicon and Intel Macs. The initial preview release is ad-hoc signed. macOS Gatekeeper can block that download until a notarized release is available.
+
+## Build from source
+
+Requires macOS 13 or later, Apple's Command Line Tools (`xcode-select --install`) and the Granola desktop app. Use `./package.sh` to create the same universal disk image.
 
 ```sh
 git clone https://github.com/ssh-randy/callnote-companion.git
