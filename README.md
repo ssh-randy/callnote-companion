@@ -15,6 +15,12 @@ open "build/Callnote Companion.app"
 
 For daily use, drag the built app into Applications, open that copy and add it under System Settings → General → Login Items. Launching opens the main window with call reminders and archive settings. Closing the window keeps the app running. Click its Dock icon or choose **Open Callnote Companion…** from the waveform menu to reopen it.
 
+## First launch
+
+Open the main window and choose **Preview reminder** to see where the prompt will appear. Select **Enable call reminders**. macOS asks for Accessibility access so the app can recognize meeting windows. The setup section checks the running process and shows **Ready to detect calls** when permission is active. API keys and archive configuration are optional.
+
+Local builds use ad-hoc signing by default. A rebuild can leave a previous copy enabled in Accessibility settings. Use **Show this copy in Finder** to identify the current bundle, remove the stale entry and add the current copy. For distribution, build with `CALLNOTE_SIGN_IDENTITY` set to your Developer ID Application identity and notarize the app before publishing.
+
 ## Call reminders
 
 Turn on **Auto-detected meetings** in Granola and leave Granola’s own auto-start disabled if you want every recording to require approval. Choose **Enable call reminders** in the companion and grant it Accessibility access. If you used an older version, quit that copy before opening this build. Your existing enabled setting now turns on reminders.

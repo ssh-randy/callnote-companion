@@ -27,6 +27,7 @@ private enum Vault {
 final class Model: ObservableObject {
     let defaults = UserDefaults.standard
     let reminder = Reminder()
+    let preview = Reminder()
     @AppStorage("remindSeconds") var interval = 15
     @AppStorage("remindCorner") var corner = false
     @AppStorage("remindSound") var sound = true
@@ -120,7 +121,11 @@ private struct MainView: View {
     @AppStorage("folder") private var folder = ""
     var body: some View {
         Form {
-            Section("Call reminders") {
+            Section("Set up call reminders") {
+                if NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.granola.app") == nil {
+                    Link("Get Granola for Mac", destination: URL(string: "https://www.granola.ai/")!)
+                }
+
                 Toggle("Enable call reminders", isOn: Binding(
                     get: { model.watching },
                     set: { if $0 != model.watching { model.toggle() } }
@@ -128,7 +133,7 @@ private struct MainView: View {
                 Text("Reminders appear for Granola call prompts and open Google Meet rooms. You choose when to start notes.")
                     .font(.callout).foregroundStyle(.secondary)
                 if model.watching && !model.accessibilityGranted {
-                    Label("Reminders are paused until macOS grants Accessibility access.", systemImage: "exclamationmark.triangle")
+                    Label("This copy needs Accessibility access to detect calls.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                     Button("Open Accessibility settings…") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
@@ -136,9 +141,22 @@ private struct MainView: View {
                         }
                     }
                 }
+                if model.watching && !model.accessibilityGranted {
+                    Text("Already enabled in Settings? Remove the old Callnote entry, then add this running copy with the + button.")
+                        .font(.callout)
+                    Button("Show this copy in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+                    }
+                } else if model.watching {
+                    Label("Ready to detect calls", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                }
+                Button("Preview reminder") { model.preview.preview(corner: model.corner, sound: model.sound) }
+            }
+            Section("Reminder preferences") {
                 ReminderControls(model: model)
             }
-            Section("Meeting archive") {
+            Section("Meeting archive (optional)") {
                 LabeledContent("Folder") {
                     Text(folder.isEmpty ? "Choose a destination" : folder)
                         .lineLimit(1).truncationMode(.middle).help(folder)
@@ -151,7 +169,7 @@ private struct MainView: View {
                 }
                 Text(model.status).font(.callout).foregroundStyle(.secondary)
             }.disabled(model.busy)
-        }.formStyle(.grouped).frame(width: 480, height: 520)
+        }.formStyle(.grouped).frame(width: 480, height: 620)
     }
 }
 
